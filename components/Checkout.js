@@ -80,7 +80,7 @@ export default function Checkout({ productos, nombreUsuario, correoUsuario }) {
           <div className="campos-2">
             <Campo nombre="celular" etiqueta="Celular" type="tel" inputMode="tel" autoComplete="tel" placeholder="300 123 4567" defaultValue={v.celular} error={e.celular} />
             <Campo etiqueta="Departamento" error={e.departamento}>
-              <select name="departamento" defaultValue={v.departamento || ''} aria-invalid={!!e.departamento} autoComplete="address-level1">
+              <select key={`dep-${v.departamento || ""}`} name="departamento" defaultValue={v.departamento || ''} aria-invalid={!!e.departamento} autoComplete="address-level1">
                 <option value="" disabled>
                   Elige el departamento
                 </option>
@@ -148,7 +148,7 @@ export default function Checkout({ productos, nombreUsuario, correoUsuario }) {
 
           {metodo === 'pse' && (
             <Campo etiqueta="Banco" error={e.banco}>
-              <select name="banco" defaultValue={v.banco || ''} aria-invalid={!!e.banco}>
+              <select key={`banco-${v.banco || ""}`} name="banco" defaultValue={v.banco || ''} aria-invalid={!!e.banco}>
                 <option value="" disabled>
                   Elige tu banco
                 </option>
