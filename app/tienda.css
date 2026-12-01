@@ -156,3 +156,21 @@
 .lista-notif small a{color:var(--leaf-deep);font-weight:700}
 .lista-notif form{margin:0;flex:none}
 @media (max-width:620px){.lista-notif li{flex-direction:column}}
+
+/* operación (admin) */
+.filtros-estado{display:flex;flex-wrap:wrap;gap:8px}
+.filtros-estado a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:800;font-size:.88rem;text-decoration:none}
+.filtros-estado a span{font-family:var(--mono);font-size:.74rem;background:var(--sunken);border-radius:999px;padding:1px 8px;color:var(--soft)}
+.filtros-estado a:hover{border-color:var(--leaf)}
+.filtros-estado a.activo{border-color:var(--leaf);background:var(--leaf-soft);color:var(--leaf-deep)}
+.tabla-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.tabla-pedidos{width:100%;border-collapse:collapse;font-size:.9rem}
+.tabla-pedidos th{text-align:left;font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tabla-pedidos td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.tabla-pedidos tr:last-child td{border-bottom:0}
+.tabla-pedidos td small{display:block;color:var(--muted);font-size:.78rem}
+.tabla-pedidos a{color:var(--leaf-deep)}
+.form-transicion{display:flex;flex-direction:column;gap:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.form-transicion:first-of-type{border-top:0;padding-top:0}
+.form-transicion .btn{align-self:flex-start}
+.aviso-ok{background:var(--leaf-soft);color:var(--leaf-deep);border-color:var(--leaf)}

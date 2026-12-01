@@ -271,6 +271,32 @@ export async function confirmarRecibido(form) {
   return accionSobrePedido(form, 'recibido');
 }
 
+// OPERACIÓN (solo ADMIN: el backend lo vuelve a validar)
+
+// Cambia el estado de un pedido. EN_DESPACHO pide transportadora y guía.
+export async function cambiarEstado(form) {
+  const id = texto(form, 'id');
+  const hacia = texto(form, 'hacia');
+  const destino = `/admin/pedidos/${encodeURIComponent(id)}`;
+  const cuerpo = { hacia };
+  const nota = texto(form, 'nota').trim();
+  if (nota) cuerpo.nota = nota;
+  if (hacia === 'EN_DESPACHO') {
+    cuerpo.transportadora = texto(form, 'transportadora').trim();
+    cuerpo.guia = texto(form, 'guia').trim();
+    if (!cuerpo.transportadora || !cuerpo.guia) {
+      redirect(`${destino}?aviso=${encodeURIComponent('Para despachar escribe la transportadora y el número de guía.')}`);
+    }
+  }
+  try {
+    await conSesion(`/admin/pedidos/${encodeURIComponent(id)}/estado`, { method: 'POST', body: cuerpo }, destino);
+  } catch (e) {
+    redirect(`${destino}?aviso=${encodeURIComponent(e.message)}`);
+  }
+  revalidatePath('/admin/pedidos');
+  redirect(`${destino}?ok=1`);
+}
+
 // NOTIFICACIONES
 
 // Marca una notificación como leída (o todas, con marcarLeidas).
