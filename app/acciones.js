@@ -271,6 +271,19 @@ export async function confirmarRecibido(form) {
   return accionSobrePedido(form, 'recibido');
 }
 
+// NOTIFICACIONES
+
+// Marca una notificación como leída (o todas, con marcarLeidas).
+export async function marcarLeida(form) {
+  await conSesion(`/notificaciones/${encodeURIComponent(texto(form, 'id'))}/leida`, { method: 'POST' }, '/notificaciones');
+  revalidatePath('/', 'layout');
+}
+
+export async function marcarLeidas() {
+  await conSesion('/notificaciones/leidas', { method: 'POST' }, '/notificaciones');
+  revalidatePath('/', 'layout');
+}
+
 // CUIDADOS: lo que el usuario le hace a su planta, con la fecha real.
 
 async function usuarioOIngresar(plantaId) {

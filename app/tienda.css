@@ -144,3 +144,15 @@
   .confirmacion{flex-direction:column;padding:22px}
   .site-actions .btn-carrito{padding:0 12px}
 }
+
+/* notificaciones */
+.notif-acciones{margin:0;display:flex;justify-content:flex-end}
+.lista-notif{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.lista-notif li{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 20px}
+.lista-notif li.nueva{border-color:var(--leaf);background:var(--leaf-soft)}
+.lista-notif li > div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lista-notif p{margin:0;font-size:.92rem;color:var(--soft)}
+.lista-notif small{font-size:.78rem;color:var(--muted)}
+.lista-notif small a{color:var(--leaf-deep);font-weight:700}
+.lista-notif form{margin:0;flex:none}
+@media (max-width:620px){.lista-notif li{flex-direction:column}}
