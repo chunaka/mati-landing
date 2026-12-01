@@ -83,25 +83,32 @@
 .fila-pedido > div:first-child span{font-size:.85rem;color:var(--soft)}
 .fila-pedido-der{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .estado{font-family:var(--mono);font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
-.estado-pagado{background:var(--leaf-soft);color:var(--leaf-deep)}
-.estado-rechazado{background:var(--warn-soft);color:var(--warn)}
-.estado-cancelado{background:var(--sunken);color:var(--soft)}
+.estado-creado{background:var(--sunken);color:var(--soft)}
+.estado-confirmado{background:var(--leaf-soft);color:var(--leaf-deep)}
+.estado-despacho{background:var(--water-soft);color:var(--water)}
+.estado-entregado{background:var(--leaf);color:#fff}
+.estado-cancelado{background:var(--warn-soft);color:var(--warn)}
 
 .confirmacion{display:flex;gap:18px;align-items:flex-start;border-radius:24px;padding:26px;background:var(--leaf-soft)}
-.confirmacion-rechazado{background:var(--warn-soft)}
-.confirmacion-cancelado{background:var(--sunken)}
+.confirmacion-creado{background:var(--sunken)}
+.confirmacion-despacho{background:var(--water-soft)}
+.confirmacion-cancelado{background:var(--warn-soft)}
 .confirmacion h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:4px 0 8px}
 .confirmacion p{color:var(--soft)}
 .confirmacion-motivo{font-weight:700;color:var(--warn)!important;margin-top:6px}
 .confirmacion-icono{flex:none;width:52px;height:52px;border-radius:26px;display:grid;place-items:center;font-size:1.5rem;font-weight:800;color:#fff;background:var(--leaf)}
-.confirmacion-rechazado .confirmacion-icono{background:var(--warn)}
-.confirmacion-cancelado .confirmacion-icono{background:var(--muted)}
+.confirmacion-cancelado .confirmacion-icono{background:var(--warn)}
+.confirmacion-despacho .confirmacion-icono{background:var(--water)}
+.confirmacion-creado .confirmacion-icono{background:var(--muted)}
 
-.linea-tiempo{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.linea-tiempo{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .linea-tiempo li{display:flex;flex-direction:column;gap:4px;padding-top:16px;border-top:3px solid var(--line);position:relative;color:var(--muted)}
 .linea-tiempo li.hecho{border-color:var(--leaf);color:var(--ink)}
 .linea-tiempo .punto{position:absolute;top:-8px;left:0;width:13px;height:13px;border-radius:7px;background:var(--line)}
 .linea-tiempo li.hecho .punto{background:var(--leaf)}
+.linea-tiempo li.cancelado{border-color:var(--warn)}
+.linea-tiempo li.cancelado .punto{background:var(--warn)}
+.linea-tiempo small.nota{color:var(--soft);font-style:italic}
 .linea-tiempo b{font-size:.92rem}
 .linea-tiempo small{font-size:.76rem;color:var(--muted)}
 

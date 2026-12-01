@@ -6,8 +6,7 @@ import { redirect } from 'next/navigation';
 import { api } from '../lib/api';
 import { CUENTAS_DEMO } from '../lib/contenido';
 import { COOKIE, DURACION_SESION, tokenActual, usuarioActual } from '../lib/sesion';
-import { cancelarPedido, crearPedido } from '../lib/pedidos';
-import { rutaInterna, validarEnvio, validarPago } from '../lib/tienda';
+import { codigoPedido, erroresDelBackend, normalizarCarrito, rutaInterna, validarEnvio, validarPago } from '../lib/tienda';
 import {
   actualizarPlanta,
   borrarCuidado,
@@ -157,28 +156,47 @@ export async function borrarPlanta(form) {
 
 const texto = (form, campo) => String(form.get(campo) || '');
 
-// Paga el carrito con la pasarela simulada y crea el pedido.
-// El carrito llega como JSON; los precios se recalculan en lib/tienda.js.
-export async function pagar(_estado, form) {
-  const usuario = await usuarioActual();
-  if (!usuario) redirect('/ingresar?siguiente=/tienda/pagar');
+const soloDigitos = (s) => String(s || '').replace(/\D/g, '');
 
-  let items = [];
+// Llama al backend con la sesión. Si el token ya no sirve (401), manda a ingresar.
+async function conSesion(ruta, opciones, siguiente) {
+  const token = await tokenActual();
+  if (!token) redirect(`/ingresar?siguiente=${encodeURIComponent(siguiente)}`);
   try {
-    items = JSON.parse(texto(form, 'carrito'));
+    return await api(ruta, { ...opciones, token });
+  } catch (e) {
+    if (e.status === 401) redirect(`/ingresar?siguiente=${encodeURIComponent(siguiente)}`);
+    throw e;
+  }
+}
+
+// Paga el carrito: crea el pedido en el backend, que valida, descuenta el stock,
+// cobra con la pasarela simulada y devuelve el pedido ya CONFIRMADO o CANCELADO.
+// El carrito llega como JSON; los precios los pone el backend.
+export async function pagar(_estado, form) {
+  if (!(await usuarioActual())) redirect('/ingresar?siguiente=/tienda/pagar');
+
+  let carrito = [];
+  try {
+    carrito = normalizarCarrito(JSON.parse(texto(form, 'carrito')));
   } catch {
-    items = [];
+    carrito = [];
   }
 
-  const envio = {
-    nombre: texto(form, 'nombre'),
-    telefono: texto(form, 'telefono'),
-    ciudad: texto(form, 'ciudad'),
-    direccion: texto(form, 'direccion'),
-    notas: texto(form, 'notas')
+  const comprador = {
+    nombre: texto(form, 'nombre').trim(),
+    documento: soloDigitos(texto(form, 'documento')),
+    correo: texto(form, 'correo').trim(),
+    celular: soloDigitos(texto(form, 'celular')),
+    departamento: texto(form, 'departamento'),
+    ciudad: texto(form, 'ciudad').trim(),
+    direccion: texto(form, 'direccion').trim()
   };
+  const notas = texto(form, 'notas').trim().slice(0, 200);
+  if (notas) comprador.notas = notas;
+
   const metodo = texto(form, 'metodo');
-  const pago = {
+  const datosPago = {
     titular: texto(form, 'titular'),
     numero: texto(form, 'numero'),
     vencimiento: texto(form, 'vencimiento'),
@@ -188,22 +206,69 @@ export async function pagar(_estado, form) {
   };
 
   // Lo que se devuelve para rellenar el formulario si hay errores (sin datos de la tarjeta).
-  const valores = { ...envio, metodo, titular: pago.titular, banco: pago.banco, celularNequi: pago.celularNequi };
-  const errores = { ...validarEnvio(envio), ...validarPago(metodo, pago) };
+  const valores = {
+    ...comprador,
+    notas,
+    metodo,
+    titular: datosPago.titular,
+    banco: datosPago.banco,
+    celularNequi: datosPago.celularNequi
+  };
+
+  // Las validaciones del cliente son una ayuda: la última palabra la tiene el backend.
+  const errores = { ...validarEnvio(comprador), ...validarPago(metodo, datosPago) };
+  if (!carrito.length) return { error: 'Tu carrito está vacío.', errores: {}, valores };
   if (Object.keys(errores).length) return { errores, valores };
 
-  const r = await crearPedido(usuario.id, { items, envio, metodo, pago });
-  if (r.error) return { error: r.error, errores: {}, valores };
+  const pago =
+    metodo === 'tarjeta'
+      ? {
+          metodo,
+          titular: datosPago.titular.trim(),
+          numero: soloDigitos(datosPago.numero),
+          vencimiento: datosPago.vencimiento.trim(),
+          cvv: datosPago.cvv
+        }
+      : metodo === 'pse'
+        ? { metodo, banco: datosPago.banco }
+        : { metodo, celularNequi: soloDigitos(datosPago.celularNequi) };
 
-  redirect(`/pedidos/${r.pedido.id}`);
+  let pedido;
+  try {
+    pedido = await conSesion(
+      '/pedidos',
+      { method: 'POST', body: { items: carrito.map((i) => ({ productoId: i.id, cantidad: i.cantidad })), comprador, pago } },
+      '/tienda/pagar'
+    );
+  } catch (e) {
+    // 400: errores por campo. 409: sin cupo. Otros: mensaje general.
+    const { campos, otros } = erroresDelBackend(e.errores);
+    const general = e.status === 400 && Object.keys(campos).length ? otros.join(' ') || '' : e.message;
+    return { error: general, errores: campos, valores };
+  }
+
+  // Pago rechazado: el pedido queda CANCELADO y el carrito se conserva para reintentar.
+  redirect(`/pedidos/${encodeURIComponent(codigoPedido(pedido))}?compra=${pedido.estado === 'CONFIRMADO' ? 'ok' : 'rechazada'}`);
+}
+
+// Acciones del cliente sobre su pedido: cancelar (desde CONFIRMADO) y confirmar que lo recibió.
+async function accionSobrePedido(form, accion) {
+  const id = texto(form, 'id');
+  const destino = `/pedidos/${encodeURIComponent(id)}`;
+  try {
+    await conSesion(`/pedidos/${encodeURIComponent(id)}/${accion}`, { method: 'POST' }, destino);
+  } catch (e) {
+    // 409: el estado ya cambió (p. ej. lo despacharon mientras tanto). Se vuelve al detalle con el aviso.
+    redirect(`${destino}?aviso=${encodeURIComponent(e.message)}`);
+  }
+  redirect(destino);
 }
 
 export async function cancelar(form) {
-  const usuario = await usuarioActual();
-  if (!usuario) redirect('/ingresar?siguiente=/pedidos');
-  const id = texto(form, 'id');
-  await cancelarPedido(usuario.id, id);
-  redirect(`/pedidos/${encodeURIComponent(id)}`);
+  return accionSobrePedido(form, 'cancelar');
+}
+export async function confirmarRecibido(form) {
+  return accionSobrePedido(form, 'recibido');
 }
 
 // CUIDADOS: lo que el usuario le hace a su planta, con la fecha real.

@@ -5,7 +5,7 @@ import { useActionState, useEffect, useState } from 'react';
 import { pagar } from '../app/acciones';
 import { leerCarrito } from '../lib/carrito';
 import { tienda } from '../lib/contenido';
-import { METODOS_PAGO, calcularTotales, formatoCOP } from '../lib/tienda';
+import { DEPARTAMENTOS, METODOS_PAGO, calcularTotales, formatoCOP, normalizarCarrito } from '../lib/tienda';
 import { Resumen } from './Tienda';
 
 // Agrupa los dígitos de la tarjeta de 4 en 4 mientras se escriben.
@@ -30,7 +30,7 @@ function Campo({ nombre, etiqueta, error, ayuda, children, ...props }) {
   );
 }
 
-export default function Checkout({ nombreUsuario }) {
+export default function Checkout({ productos, nombreUsuario, correoUsuario }) {
   const [estado, accion, enviando] = useActionState(pagar, { errores: {}, valores: {} });
   const [carrito, setCarrito] = useState(null);
   const [metodo, setMetodo] = useState(estado.valores?.metodo || 'tarjeta');
@@ -39,11 +39,11 @@ export default function Checkout({ nombreUsuario }) {
   const e = estado.errores || {};
   const v = estado.valores || {};
 
-  useEffect(() => setCarrito(leerCarrito()), []);
+  useEffect(() => setCarrito(normalizarCarrito(leerCarrito(), productos)), [productos]);
 
   if (carrito === null) return <p className="checkout-cargando">Cargando tu carrito…</p>;
 
-  const totales = calcularTotales(carrito);
+  const totales = calcularTotales(carrito, productos);
   if (!totales.lineas.length) {
     return (
       <section className="vacio">
@@ -74,10 +74,26 @@ export default function Checkout({ nombreUsuario }) {
           </legend>
           <Campo nombre="nombre" etiqueta="Quién recibe" autoComplete="name" defaultValue={v.nombre ?? nombreUsuario} error={e.nombre} />
           <div className="campos-2">
-            <Campo nombre="telefono" etiqueta="Celular" type="tel" inputMode="tel" autoComplete="tel" placeholder="300 123 4567" defaultValue={v.telefono} error={e.telefono} />
-            <Campo nombre="ciudad" etiqueta="Ciudad" autoComplete="address-level2" placeholder="Pereira" defaultValue={v.ciudad} error={e.ciudad} />
+            <Campo nombre="correo" etiqueta="Correo" type="email" inputMode="email" autoComplete="email" defaultValue={v.correo ?? correoUsuario} error={e.correo} ayuda="Aquí te avisamos del estado del pedido." />
+            <Campo nombre="documento" etiqueta="Cédula (CC)" inputMode="numeric" autoComplete="off" placeholder="1088123456" maxLength={10} defaultValue={v.documento} error={e.documento} />
           </div>
-          <Campo nombre="direccion" etiqueta="Dirección" autoComplete="street-address" placeholder="Cra 7 # 20-15, apto 302" defaultValue={v.direccion} error={e.direccion} />
+          <div className="campos-2">
+            <Campo nombre="celular" etiqueta="Celular" type="tel" inputMode="tel" autoComplete="tel" placeholder="300 123 4567" defaultValue={v.celular} error={e.celular} />
+            <Campo etiqueta="Departamento" error={e.departamento}>
+              <select name="departamento" defaultValue={v.departamento || ''} aria-invalid={!!e.departamento} autoComplete="address-level1">
+                <option value="" disabled>
+                  Elige el departamento
+                </option>
+                {DEPARTAMENTOS.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+          <div className="campos-2">
+            <Campo nombre="ciudad" etiqueta="Ciudad" autoComplete="address-level2" placeholder="Pereira" defaultValue={v.ciudad} error={e.ciudad} />
+            <Campo nombre="direccion" etiqueta="Dirección" autoComplete="street-address" placeholder="Cra 7 # 20-15, apto 302" defaultValue={v.direccion} error={e.direccion} />
+          </div>
           <Campo nombre="notas" etiqueta="Indicaciones (opcional)" placeholder="Portería, horario de entrega…" defaultValue={v.notas} maxLength={200} />
         </fieldset>
 
