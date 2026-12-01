@@ -1,17 +1,17 @@
-// Pruebas de la tienda: precios, totales, cupos, validaciones y pago simulado.
+// Pruebas de la tienda: precios, totales, catálogo del backend y validaciones del checkout.
 // Se corren con: npm test
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { tienda } from '../lib/contenido.js';
 import {
   calcularTotales,
-  cuposRestantes,
-  faltaCupo,
+  documentoValido,
+  erroresDelBackend,
   formatoCOP,
   luhnValido,
   normalizarCarrito,
-  procesarPagoSimulado,
   rutaInterna,
+  unirCatalogo,
   validarEnvio,
   validarPago,
   vencimientoValido
@@ -19,7 +19,15 @@ import {
 
 const HOY = new Date(2026, 10, 28);
 const tarjetaOk = { titular: 'Ana Pérez', numero: '4242 4242 4242 4242', vencimiento: '12/28', cvv: '123' };
-const envioOk = { nombre: 'Ana Pérez', telefono: '300 123 4567', ciudad: 'Pereira', direccion: 'Cra 7 # 20-15' };
+const envioOk = {
+  nombre: 'Ana Pérez',
+  correo: 'ana@correo.co',
+  documento: '1088123456',
+  celular: '300 123 4567',
+  departamento: 'Risaralda',
+  ciudad: 'Pereira',
+  direccion: 'Cra 7 # 20-15'
+};
 
 describe('precios y totales', () => {
   test('formatea pesos colombianos con puntos de miles', () => {
@@ -64,28 +72,61 @@ describe('precios y totales', () => {
   });
 });
 
-describe('cupos de preventa', () => {
-  const pedido = (estado, cantidad) => ({ estado, lineas: [{ id: 'mati-premium', cantidad }] });
+describe('catálogo del backend', () => {
+  const api = [
+    { id: 'mati-premium', nombre: 'Mati Premium', precio: 200000, precioPreventa: 150000, stock: 7 },
+    { id: 'sonda-ph', nombre: 'Repuesto sonda de pH', precio: 35000, precioPreventa: null, stock: null },
+    { id: 'nuevo', nombre: 'Producto nuevo', precio: 10000, precioPreventa: null, stock: 3 }
+  ];
 
-  test('solo descuentan los pedidos pagados', () => {
-    const r = cuposRestantes([pedido('pagado', 3), pedido('rechazado', 5), pedido('cancelado', 2)]);
-    assert.equal(r['mati-premium'], 47);
-    assert.equal(r['sonda-ph'], null, 'el repuesto no tiene cupo');
+  test('une precios y stock del backend con los textos de contenido.js', () => {
+    const cat = unirCatalogo(api);
+    assert.equal(cat.length, 3);
+    assert.equal(cat[0].precioPreventa, 150000);
+    assert.equal(cat[0].stock, 7);
+    assert.ok(cat[0].incluye.length > 0, 'conserva los textos locales');
+    assert.equal(cat[1].stock, null, 'stock null = sin límite');
+    assert.deepEqual(cat[2].incluye, [], 'un producto sin texto local no rompe');
   });
 
-  test('avisa cuando se pide más de lo que queda', () => {
-    const { lineas } = calcularTotales([{ id: 'mati-premium', cantidad: 2 }]);
-    assert.equal(faltaCupo(lineas, { 'mati-premium': 5 }), null);
-    assert.match(faltaCupo(lineas, { 'mati-premium': 1 }), /solo quedan 1/);
-    assert.match(faltaCupo(lineas, { 'mati-premium': 0 }), /Se agotó/);
+  test('los totales usan los precios del backend', () => {
+    const t = calcularTotales([{ id: 'mati-premium', cantidad: 2 }], unirCatalogo(api));
+    assert.equal(t.subtotal, 300000);
+    assert.equal(t.ahorro, 100000);
+  });
+
+  test('ignora lo que el backend no lista y respuestas inválidas', () => {
+    assert.deepEqual(normalizarCarrito([{ id: 'mati-sensor', cantidad: 1 }], unirCatalogo(api)), []);
+    assert.deepEqual(unirCatalogo(null), []);
+  });
+});
+
+describe('errores 400 del backend', () => {
+  test('quita el prefijo comprador./pago. y separa lo que no es de un campo', () => {
+    const { campos, otros } = erroresDelBackend({
+      'comprador.celular': 'Celular inválido',
+      'pago.numero': 'Tarjeta inválida',
+      'items.0.cantidad': 'Máximo 5'
+    });
+    assert.deepEqual(campos, { celular: 'Celular inválido', numero: 'Tarjeta inválida' });
+    assert.deepEqual(otros, ['Máximo 5']);
+    assert.deepEqual(erroresDelBackend(undefined), { campos: {}, otros: [] });
   });
 });
 
 describe('validaciones del checkout', () => {
+  test('la cédula tiene de 6 a 10 dígitos', () => {
+    assert.ok(documentoValido('123456'));
+    assert.ok(documentoValido('1088123456'));
+    assert.ok(!documentoValido('12345'));
+    assert.ok(!documentoValido('12345678901'));
+    assert.ok(!documentoValido('abcdef'));
+  });
+
   test('acepta un envío completo y rechaza uno incompleto', () => {
     assert.deepEqual(validarEnvio(envioOk), {});
-    const e = validarEnvio({ nombre: 'A', telefono: '123', ciudad: '', direccion: 'x' });
-    assert.deepEqual(Object.keys(e).sort(), ['ciudad', 'direccion', 'nombre', 'telefono']);
+    const e = validarEnvio({ nombre: 'A', celular: '123', ciudad: '', direccion: 'x' });
+    assert.deepEqual(Object.keys(e).sort(), ['celular', 'ciudad', 'correo', 'departamento', 'direccion', 'documento', 'nombre']);
   });
 
   test('valida tarjetas con el algoritmo de Luhn', () => {
@@ -109,30 +150,6 @@ describe('validaciones del checkout', () => {
     assert.deepEqual(validarPago('pse', { banco: 'Bancolombia' }, HOY), {});
     assert.ok(validarPago('nequi', { celularNequi: '123' }, HOY).celularNequi);
     assert.ok(validarPago('bitcoin', {}, HOY).metodo);
-  });
-});
-
-describe('pago simulado', () => {
-  test('aprueba una tarjeta válida y solo guarda los últimos 4 dígitos', () => {
-    const pago = procesarPagoSimulado('tarjeta', tarjetaOk);
-    assert.equal(pago.aprobado, true);
-    assert.equal(pago.marca, 'Visa');
-    assert.equal(pago.ultimos4, '4242');
-    assert.ok(!JSON.stringify(pago).includes('42424242'), 'no guarda el número completo');
-    assert.ok(!('cvv' in pago));
-  });
-
-  test('rechaza la tarjeta de prueba de fondos insuficientes', () => {
-    const pago = procesarPagoSimulado('tarjeta', { ...tarjetaOk, numero: tienda.tarjetasPrueba.rechazada });
-    assert.equal(pago.aprobado, false);
-    assert.match(pago.motivo, /fondos insuficientes/);
-  });
-
-  test('PSE y Nequi se aprueban', () => {
-    assert.equal(procesarPagoSimulado('pse', { banco: 'Davivienda' }).aprobado, true);
-    const nequi = procesarPagoSimulado('nequi', { celularNequi: '3001234567' });
-    assert.equal(nequi.aprobado, true);
-    assert.equal(nequi.celular, '•••4567');
   });
 });
 

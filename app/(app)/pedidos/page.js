@@ -1,15 +1,20 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { pedidosDe } from '../../../lib/pedidos';
-import { usuarioActual } from '../../../lib/sesion';
-import { ESTADOS, fechaLarga, formatoCOP } from '../../../lib/tienda';
+import { api } from '../../../lib/api';
+import { exigirSesion, tokenActual } from '../../../lib/sesion';
+import { codigoPedido, ESTADOS, fechaLarga, formatoCOP } from '../../../lib/tienda';
 
 export const metadata = { title: 'Mis pedidos · Mati' };
+export const dynamic = 'force-dynamic';
 
 export default async function MisPedidos() {
-  const usuario = await usuarioActual();
-  if (!usuario) redirect('/ingresar?siguiente=/pedidos');
-  const pedidos = await pedidosDe(usuario.id);
+  const usuario = await exigirSesion('/pedidos');
+  let pedidos = [];
+  let falla = '';
+  try {
+    pedidos = await api('/pedidos/mios', { token: await tokenActual() });
+  } catch (e) {
+    falla = e.message;
+  }
 
   return (
     <>
@@ -19,7 +24,11 @@ export default async function MisPedidos() {
           <h1>Mis pedidos</h1>
         </div>
 
-        {pedidos.length === 0 ? (
+        {falla ? (
+          <p className="aviso" role="alert">
+            {falla}
+          </p>
+        ) : pedidos.length === 0 ? (
           <section className="vacio">
             <h2>Todavía no tienes pedidos</h2>
             <p>Cuando compres tu Mati, aquí podrás ver el pago y el estado del envío.</p>
@@ -31,15 +40,15 @@ export default async function MisPedidos() {
           <ul className="lista-pedidos">
             {pedidos.map((p) => (
               <li key={p.id}>
-                <Link href={`/pedidos/${p.id}`} className="fila-pedido">
+                <Link href={`/pedidos/${encodeURIComponent(codigoPedido(p))}`} className="fila-pedido">
                   <div>
-                    <b>Pedido {p.id}</b>
+                    <b>Pedido {codigoPedido(p)}</b>
                     <span>
-                      {fechaLarga(p.creado)} · {p.lineas.map((l) => `${l.cantidad} × ${l.nombre}`).join(', ')}
+                      {fechaLarga(p.creadoEn)} · {p.items.map((l) => `${l.cantidad} × ${l.nombre}`).join(', ')}
                     </span>
                   </div>
                   <div className="fila-pedido-der">
-                    <span className={`estado estado-${p.estado}`}>{ESTADOS[p.estado]?.nombre || p.estado}</span>
+                    <span className={`estado estado-${ESTADOS[p.estado]?.clase}`}>{ESTADOS[p.estado]?.nombre || p.estado}</span>
                     <b>{formatoCOP(p.total)}</b>
                   </div>
                 </Link>

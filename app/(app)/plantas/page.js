@@ -6,6 +6,7 @@ import { MAX_PLANTAS, esProtegida, nombreEspecie } from '../../../lib/plantas';
 import { estadoCuidados } from '../../../lib/cuidados';
 import { claveEstado, leerEstados } from '../../../lib/estados';
 import { tokenActual, usuarioActual } from '../../../lib/sesion';
+import { plantasDe } from '../../../lib/usuarios';
 
 export const metadata = { title: 'Mis plantas · Mati' };
 
@@ -15,7 +16,7 @@ export default async function MisPlantas() {
   const usuario = await usuarioActual();
   if (!usuario) redirect('/ingresar?siguiente=/plantas');
 
-  const plantas = usuario.materas || [];
+  const plantas = await plantasDe(usuario.id);
   const lleno = plantas.length >= MAX_PLANTAS;
   // La cara de cada planta: en cuentas reales sale de los cuidados anotados;
   // en cuentas demo, del estado guardado de la matera simulada.

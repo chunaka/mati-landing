@@ -1,14 +1,27 @@
 import Link from 'next/link';
 import Checkout from '../../../../components/Checkout';
+import { api } from '../../../../lib/api';
 import { usuarioActual } from '../../../../lib/sesion';
+import { unirCatalogo } from '../../../../lib/tienda';
 import { entrarDemo } from '../../../acciones';
 
 export const metadata = { title: 'Pagar · Mati' };
 
 const AQUI = '/tienda/pagar';
 
+export const dynamic = 'force-dynamic';
+
 export default async function Pagar() {
   const usuario = await usuarioActual();
+  let productos = [];
+  let falla = '';
+  if (usuario) {
+    try {
+      productos = unirCatalogo(await api('/productos'));
+    } catch (e) {
+      falla = e.message;
+    }
+  }
 
   return (
     <>
@@ -18,8 +31,17 @@ export default async function Pagar() {
           <h1>Termina tu compra</h1>
         </div>
 
-        {usuario ? (
-          <Checkout nombreUsuario={usuario.demo ? '' : usuario.nombre} />
+        {usuario && falla ? (
+          <section className="vacio">
+            <h2>No pudimos cargar tu pedido</h2>
+            <p>{falla}</p>
+          </section>
+        ) : usuario ? (
+          <Checkout
+            productos={productos}
+            nombreUsuario={usuario.demo ? '' : usuario.nombre}
+            correoUsuario={usuario.esDemo ? '' : usuario.correo}
+          />
         ) : (
           // Para pagar hace falta una cuenta: ahí quedan el pedido y su historial.
           <section className="vacio">

@@ -12,7 +12,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-# Cuentas de la app. Montar como volumen persistente en Coolify.
+# Plantas de la app (usuarios.json). Montar como volumen persistente en Coolify.
 ENV DATA_DIR=/app/data
 RUN mkdir -p /app/data
 VOLUME /app/data

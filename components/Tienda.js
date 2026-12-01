@@ -6,8 +6,8 @@ import { guardarCarrito, leerCarrito, unidades } from '../lib/carrito';
 import { tienda } from '../lib/contenido';
 import { calcularTotales, formatoCOP, precioActual } from '../lib/tienda';
 
-// Catálogo y carrito. cupos llega del servidor: unidades de preventa que quedan.
-export default function Tienda({ productos, cupos }) {
+// Catálogo y carrito. productos llega del backend (GET /productos): precio, preventa y stock (null = sin límite).
+export default function Tienda({ productos }) {
   const [carrito, setCarrito] = useState([]);
   const [listo, setListo] = useState(false);
 
@@ -20,21 +20,21 @@ export default function Tienda({ productos, cupos }) {
 
   const cambiar = (id, delta) => {
     const actual = cantidadDe(id);
-    const quedan = cupos[id];
+    const quedan = productos.find((p) => p.id === id)?.stock;
     const tope = Math.min(tienda.maxPorProducto, quedan ?? Infinity);
     const nueva = Math.max(0, Math.min(tope, actual + delta));
     const resto = carrito.filter((i) => i.id !== id);
     setCarrito(guardarCarrito(nueva ? [...resto, { id, cantidad: nueva }] : resto));
   };
 
-  const totales = calcularTotales(carrito);
+  const totales = calcularTotales(carrito, productos);
   const faltaEnvioGratis = tienda.envioGratisDesde - totales.subtotal;
 
   return (
     <div className="tienda">
       <div className="productos">
         {productos.map((p) => {
-          const quedan = cupos[p.id];
+          const quedan = p.stock;
           const agotado = quedan === 0;
           const enCarrito = cantidadDe(p.id);
           const tope = Math.min(tienda.maxPorProducto, quedan ?? Infinity);
@@ -44,7 +44,7 @@ export default function Tienda({ productos, cupos }) {
                 <span className="producto-etiqueta">{p.etiqueta}</span>
                 {quedan != null && (
                   <span className={`producto-cupo${quedan <= 10 ? ' cupo-bajo' : ''}`}>
-                    {agotado ? 'Agotado' : `Quedan ${quedan} de ${p.cupoPreventa}`}
+                    {agotado ? 'Agotado' : `Quedan ${quedan}`}
                   </span>
                 )}
               </div>
@@ -62,7 +62,7 @@ export default function Tienda({ productos, cupos }) {
               </div>
 
               <ul className="producto-incluye">
-                {p.incluye.map((x) => (
+                {(p.incluye || []).map((x) => (
                   <li key={x}>{x}</li>
                 ))}
                 {p.noIncluye?.map((x) => (

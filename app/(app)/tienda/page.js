@@ -1,15 +1,21 @@
 import Tienda from '../../../components/Tienda';
-import { productos, tienda } from '../../../lib/contenido';
-import { cupos } from '../../../lib/pedidos';
-import { formatoCOP } from '../../../lib/tienda';
+import { api } from '../../../lib/api';
+import { tienda } from '../../../lib/contenido';
+import { formatoCOP, unirCatalogo } from '../../../lib/tienda';
 
 export const metadata = { title: 'Tienda · Mati' };
 
-// Los cupos cambian con cada compra: la página se arma en cada visita.
+// El stock cambia con cada compra: la página se arma en cada visita.
 export const dynamic = 'force-dynamic';
 
 export default async function PaginaTienda() {
-  const restantes = await cupos();
+  let productos = [];
+  let falla = '';
+  try {
+    productos = unirCatalogo(await api('/productos'));
+  } catch (e) {
+    falla = e.message;
+  }
 
   return (
     <>
@@ -22,7 +28,14 @@ export default async function PaginaTienda() {
             {formatoCOP(tienda.envioGratisDesde)}.
           </p>
         </div>
-        <Tienda productos={productos} cupos={restantes} />
+        {falla ? (
+          <section className="vacio">
+            <h2>No pudimos cargar la tienda</h2>
+            <p>{falla}</p>
+          </section>
+        ) : (
+          <Tienda productos={productos} />
+        )}
       </main>
     </>
   );

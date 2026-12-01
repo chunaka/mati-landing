@@ -7,6 +7,7 @@ import MateraDemo from '../../../../components/MateraDemo';
 import { esProtegida, nombreEspecie } from '../../../../lib/plantas';
 import { claveEstado, leerEstado } from '../../../../lib/estados';
 import { tokenActual, usuarioActual } from '../../../../lib/sesion';
+import { plantasDe } from '../../../../lib/usuarios';
 
 export const metadata = { title: 'Mi planta · Mati' };
 
@@ -14,7 +15,7 @@ export default async function DetallePlanta({ params }) {
   const { id } = await params;
   const usuario = await usuarioActual();
   if (!usuario) redirect(`/ingresar?siguiente=/plantas/${encodeURIComponent(id)}`);
-  const planta = usuario.materas?.find((m) => m.id === id);
+  const planta = (await plantasDe(usuario.id)).find((m) => m.id === id);
   if (!planta) notFound();
   const protegida = esProtegida(planta);
   // Solo las cuentas demo usan la matera simulada; las reales anotan sus cuidados.

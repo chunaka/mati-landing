@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import Header from '../../components/Header';
 import NavApp from '../../components/NavApp';
-import { usuarioActual } from '../../lib/sesion';
+import { api } from '../../lib/api';
+import { esAdmin, tokenActual, usuarioActual } from '../../lib/sesion';
 import { salir } from '../acciones';
 
 // Diseño de la app web (Mis plantas, Tienda, Mis pedidos).
@@ -19,6 +20,15 @@ export default async function LayoutApp({ children }) {
     );
   }
 
+  // El contador de la campana. Si el backend no responde, la app sigue sin él.
+  let noLeidas = 0;
+  try {
+    noLeidas = (await api('/notificaciones', { token: await tokenActual() })).noLeidas || 0;
+  } catch {
+    noLeidas = 0;
+  }
+  const admin = esAdmin(usuario);
+
   const iniciales = usuario.nombre
     .split(' ')
     .filter(Boolean)
@@ -35,7 +45,7 @@ export default async function LayoutApp({ children }) {
           <span className="logo-badge">APP</span>
         </Link>
 
-        <NavApp variante="lateral" />
+        <NavApp variante="lateral" noLeidas={noLeidas} admin={admin} />
 
         <div className="shell-usuario">
           <span className="shell-avatar" aria-hidden="true">
@@ -43,7 +53,7 @@ export default async function LayoutApp({ children }) {
           </span>
           <div>
             <b>{usuario.nombre}</b>
-            <span>{usuario.demo ? 'Cuenta demo' : usuario.correo}</span>
+            <span>{admin ? 'Administrador' : usuario.demo ? 'Cuenta demo' : usuario.correo}</span>
           </div>
         </div>
         <Link href="/" className="shell-enlace">
@@ -66,7 +76,7 @@ export default async function LayoutApp({ children }) {
 
       <div className="shell-contenido">{children}</div>
 
-      <NavApp variante="pestanas" />
+      <NavApp variante="pestanas" noLeidas={noLeidas} admin={admin} />
     </div>
   );
 }
