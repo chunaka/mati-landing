@@ -228,3 +228,7 @@ button:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
   .detalle .disc svg,.btn-regar.urgente,.aviso-flotante span{animation:none}
   .barra .punto{transition:none}
 }
+
+.demo-admin{margin-top:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border:1px dashed var(--line);border-radius:18px;padding:16px 20px}
+.demo-admin p{margin:0;font-size:.9rem;color:var(--soft);flex:1 1 260px}
+.demo-admin form{margin:0}

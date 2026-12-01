@@ -4,13 +4,14 @@ import FormPlanta from '../../../../components/FormPlanta';
 import { DIAS_ATRAS, diaDe, sumarDias } from '../../../../lib/cuidados';
 import { MAX_PLANTAS } from '../../../../lib/plantas';
 import { usuarioActual } from '../../../../lib/sesion';
+import { plantasDe } from '../../../../lib/usuarios';
 
 export const metadata = { title: 'Agregar planta · Mati' };
 
 export default async function NuevaPlanta() {
   const usuario = await usuarioActual();
   if (!usuario) redirect('/ingresar?siguiente=/plantas/nueva');
-  if ((usuario.materas?.length || 0) >= MAX_PLANTAS) redirect('/plantas');
+  if ((await plantasDe(usuario.id)).length >= MAX_PLANTAS) redirect('/plantas');
 
   return (
     <main className="pagina-app pagina-form">

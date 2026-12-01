@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import FormPlanta from '../../../../../components/FormPlanta';
 import { esProtegida } from '../../../../../lib/plantas';
 import { usuarioActual } from '../../../../../lib/sesion';
+import { plantasDe } from '../../../../../lib/usuarios';
 
 export const metadata = { title: 'Editar planta · Mati' };
 
@@ -10,7 +11,7 @@ export default async function EditarPlanta({ params }) {
   const { id } = await params;
   const usuario = await usuarioActual();
   if (!usuario) redirect(`/ingresar?siguiente=/plantas/${encodeURIComponent(id)}/editar`);
-  const planta = usuario.materas?.find((m) => m.id === id);
+  const planta = (await plantasDe(usuario.id)).find((m) => m.id === id);
   if (!planta) notFound();
   if (esProtegida(planta)) redirect(`/plantas/${id}`);
 

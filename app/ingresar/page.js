@@ -10,7 +10,9 @@ export const metadata = { title: 'Iniciar sesión · Mati' };
 
 
 export default async function Ingresar({ searchParams }) {
-  const siguiente = rutaInterna((await searchParams)?.siguiente);
+  const parametros = await searchParams;
+  const siguiente = rutaInterna(parametros?.siguiente);
+  const errorDemo = typeof parametros?.error === 'string' ? parametros.error : '';
   if (await usuarioActual()) redirect(siguiente || '/plantas');
 
   return (
@@ -27,6 +29,11 @@ export default async function Ingresar({ searchParams }) {
         <p className="auth-sub">
           {siguiente?.startsWith('/tienda') ? 'Entra para terminar tu compra.' : 'Entra para ver cómo están tus plantas.'}
         </p>
+        {errorDemo && (
+          <p className="aviso" role="alert">
+            {errorDemo}
+          </p>
+        )}
         <FormIngreso siguiente={siguiente} />
       </div>
 
@@ -78,6 +85,16 @@ export default async function Ingresar({ searchParams }) {
               </form>
             </div>
           ))}
+        </div>
+
+        <div className="demo-admin">
+          <p>¿Quieres ver cómo se atienden los pedidos? Entra al panel de operación con una cuenta de administrador de prueba.</p>
+          <form action={entrarDemo}>
+            <input type="hidden" name="tipo" value="admin" />
+            <button type="submit" className="btn btn-ghost btn-sm">
+              Entrar como administrador (demo)
+            </button>
+          </form>
         </div>
       </div>
     </main>

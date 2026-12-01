@@ -3,14 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { CUENTAS_DEMO, DEMO } from '../lib/contenido';
-import {
-  DURACION_SESION,
-  cerrarSesion,
-  crearUsuario,
-  iniciarSesion
-} from '../lib/usuarios';
-import { COOKIE, tokenActual, usuarioActual } from '../lib/sesion';
+import { api } from '../lib/api';
+import { CUENTAS_DEMO } from '../lib/contenido';
+import { COOKIE, DURACION_SESION, tokenActual, usuarioActual } from '../lib/sesion';
 import { cancelarPedido, crearPedido } from '../lib/pedidos';
 import { rutaInterna, validarEnvio, validarPago } from '../lib/tienda';
 import {
@@ -28,13 +23,14 @@ const correoValido = (c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c);
 
 const destinoSeguro = (valor, otro = '/plantas') => rutaInterna(String(valor || '')) || otro;
 
+// El JWT del backend va en una cookie httpOnly: el navegador nunca lo lee.
 async function abrirSesion(token) {
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: DURACION_SESION / 1000
+    maxAge: DURACION_SESION
   });
 }
 
@@ -53,10 +49,15 @@ export async function registrar(_estado, form) {
   const { contrasena, ...visibles } = valores;
   if (Object.keys(errores).length) return { errores, valores: visibles };
 
-  const r = await crearUsuario(valores);
-  if (r.error) return { errores: { correo: r.error }, valores: visibles };
+  let sesion;
+  try {
+    sesion = await api('/auth/registro', { method: 'POST', body: valores });
+  } catch (e) {
+    // 409: el correo ya existe. Un 400 con `errores` trae el mensaje de cada campo.
+    return { errores: e.status === 409 || !e.errores ? { correo: e.message } : e.errores, valores: visibles };
+  }
 
-  await abrirSesion(r.token);
+  await abrirSesion(sesion.token);
   redirect(destinoSeguro(form.get('siguiente')));
 }
 
@@ -67,22 +68,24 @@ export async function ingresar(_estado, form) {
     return { error: 'Escribe tu correo y tu contraseña.', valores: { correo } };
   }
 
-  const r = await iniciarSesion({ correo, contrasena });
-  if (r.error) return { error: r.error, valores: { correo } };
+  let sesion;
+  try {
+    sesion = await api('/auth/login', { method: 'POST', body: { correo, contrasena } });
+  } catch (e) {
+    return { error: e.message, valores: { correo } };
+  }
 
-  await abrirSesion(r.token);
+  await abrirSesion(sesion.token);
   redirect(destinoSeguro(form.get('siguiente')));
 }
 
 export async function salir() {
-  const almacen = await cookies();
-  const token = almacen.get(COOKIE)?.value;
-  if (token) await cerrarSesion(token);
-  almacen.delete(COOKIE);
+  (await cookies()).delete(COOKIE);
   redirect('/');
 }
 
-// Entra con un clic a una de las cuentas demo (por perfil de consumidor o predeterminada).
+// Entra con un clic a una cuenta demo (por perfil de consumidor, o la pública
+// 'visitante' si no se indica). El tipo 'admin' entra al panel de operación.
 export async function entrarDemo(formOtipo) {
   let tipo;
   let siguiente;
@@ -92,11 +95,21 @@ export async function entrarDemo(formOtipo) {
     tipo = formOtipo.get('tipo');
     siguiente = formOtipo.get('siguiente');
   }
-  const cuenta = (tipo && CUENTAS_DEMO.find((c) => c.tipo === tipo)) || CUENTAS_DEMO[0] || DEMO;
-  const r = await iniciarSesion({ correo: cuenta.correo, contrasena: cuenta.contrasena });
-  if (r.token) await abrirSesion(r.token);
+  const permitidos = ['viajero', 'familia', 'botanica', 'negocio', 'visitante', 'admin'];
+  tipo = permitidos.includes(tipo) ? tipo : 'viajero';
+
+  let sesion;
+  try {
+    sesion = await api(`/auth/demo/${tipo}`, { method: 'POST' });
+  } catch (e) {
+    redirect(`/ingresar?error=${encodeURIComponent(e.message)}`);
+  }
+  await abrirSesion(sesion.token);
+
+  if (tipo === 'admin') redirect(destinoSeguro(siguiente, '/admin/pedidos'));
   // Sin destino, va directo a la planta de ese perfil, que es la que se muestra en la presentación.
-  redirect(destinoSeguro(siguiente, cuenta.matera ? `/plantas/${cuenta.matera.id}` : '/plantas'));
+  const cuenta = CUENTAS_DEMO.find((c) => c.tipo === tipo);
+  redirect(destinoSeguro(siguiente, cuenta ? `/plantas/${cuenta.matera.id}` : '/plantas'));
 }
 
 // MIS PLANTAS
