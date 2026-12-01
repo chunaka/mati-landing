@@ -21,6 +21,21 @@ npm run dev
 
 Abre http://localhost:3000
 
+### Variables de entorno
+
+| Variable | Descripción |
+|---|---|
+| `API_URL` | URL del backend, con `/api` (por defecto `http://localhost:3001/api`). Las páginas y acciones del servidor la usan directo; también sirve para el rewrite `/api/*` de `next.config.mjs`. |
+| `BACKEND_INTERNAL_URL` | Opcional: si existe, tiene prioridad sobre `API_URL` (red interna de Coolify). |
+| `DATA_DIR` | Carpeta de `usuarios.json` (por defecto `./data`). Volumen persistente en producción. |
+
+Sin el backend corriendo no hay cuentas, tienda ni pedidos. Levántalo con las instrucciones de
+[mati-backend](https://github.com/chunaka/mati-backend) (PostgreSQL, `migrate deploy`, seed). El admin demo es
+`admin@mati.co` / `admin1234`, o el botón "Entrar como administrador (demo)" en `/ingresar`.
+
+Los specs de la parte transaccional (requisitos, diseño y tareas) están en
+https://github.com/chunaka/mati-backend/tree/master/specs
+
 ## Estructura
 
 ```
@@ -101,9 +116,11 @@ y el dominio deseado. La versión HTML estática anterior está desplegada en ht
 Los botones del llamado a la acción llevan a `/registro` e `/ingresar`, que crean la cuenta e inician
 sesión. Al entrar se llega a `/plantas` (pantalla 4 de los mockups).
 
-Las cuentas se guardan en `data/usuarios.json`, con las contraseñas cifradas con scrypt. Es un
-almacenamiento de prototipo, sin base de datos. En Coolify hay que agregar un **volumen persistente**
-montado en `/app/data`. Sin él, las cuentas se borran en cada despliegue.
+Las cuentas, la sesión (JWT en la cookie httpOnly `mati_sesion`) y los pedidos viven en el backend
+(PostgreSQL). **El archivo `data/usuarios.json` ya solo guarda las plantas**, sus cuidados y el estado de la matera
+simulada, asociados al `id` del usuario del backend. Sigue necesitando un **volumen persistente** montado en
+`/app/data`. Para migrar las cuentas y pedidos del JSON antiguo, corre antes `npm run importar:json` en el backend
+(conserva los ids); al guardar, el front elimina del JSON las contraseñas, sesiones y pedidos.
 
 ## Notas
 
@@ -113,8 +130,8 @@ Los datos de la tabla de comparación salen de la matriz de competencia del proy
 ## Tienda (preventa)
 
 La parte transaccional del PMV: en `/tienda` se eligen los productos, en `/tienda/pagar` se pagan
-y en `/pedidos` se ve el historial. Precios, cupos de preventa y costo de envío están en
-`lib/contenido.js` (`productos` y `tienda`).
+y en `/pedidos` se ve el historial. Los precios y el stock vienen del backend (`GET /productos`);
+`lib/contenido.js` solo conserva los textos, el envío (`tienda`) y las descripciones.
 
 | Producto | Precio | Preventa |
 |---|---|---|
@@ -123,9 +140,14 @@ y en `/pedidos` se ve el historial. Precios, cupos de preventa y costo de envío
 | Mati Sensor (para tu matera) | $99.000 | $85.000 |
 | Repuesto sonda de pH | $35.000 | — |
 
-- Para pagar hace falta una cuenta (sirve la demo). El servidor recalcula el total y revisa el cupo.
-- Un pedido pagado se puede cancelar desde su detalle, y el reembolso queda registrado.
-- Los pedidos se guardan en `data/usuarios.json`, junto a las cuentas.
+- Para pagar hace falta una cuenta (sirve la demo). El checkout pide correo, cédula (6 a 10 dígitos) y
+  departamento; el backend valida, recalcula el total y descuenta el stock (409 si no hay cupo).
+- Estados: `CREADO`, `CONFIRMADO`, `EN_DESPACHO`, `ENTREGADO`, `CANCELADO`. El detalle del pedido muestra el
+  historial real (fecha, quién y nota), la transportadora y la guía. El cliente puede cancelar un pedido
+  `CONFIRMADO` y confirmar que recibió uno `EN_DESPACHO`. Un pago rechazado deja el pedido `CANCELADO` con su motivo.
+- `/notificaciones` lista los avisos de cada cambio de estado; la campana del menú cuenta los no leídos.
+- `/admin/pedidos` (solo rol ADMIN; un cliente ve 403): bandeja con filtro y contadores, y detalle con las
+  transiciones permitidas. Despachar exige transportadora y número de guía.
 
 **La pasarela de pagos es simulada: no se cobra dinero.** Solo se guardan los últimos 4 dígitos de la tarjeta.
 
